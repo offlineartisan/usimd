@@ -46,6 +46,41 @@ FLOAT_T usimd_dot(int n, FLOAT_T *x, int inc_x, FLOAT_T *y, int inc_y)
             i += vstep;
         }
         dot = v_sum_f32(vsum0);
+#elif V_SIMD_F64
+        const int vstep = v_nlanes_f64;
+        const int unrollx4 = n & (-vstep * 4);
+        const int unrollx  = n &  -vstep;
+        v_f64 vsum0 = v_zero_f64();
+        v_f64 vsum1 = v_zero_f64();
+        v_f64 vsum2 = v_zero_f64();
+        v_f64 vsum3 = v_zero_f64();
+        while(i < unrollx4)
+        {
+            vsum0 = v_muladd_f64(
+                v_load_f64(x + i),           v_load_f64(y + i),           vsum0
+            );
+            vsum1 = v_muladd_f64(
+                v_load_f64(x + i + vstep),   v_load_f64(y + i + vstep),   vsum1
+            );
+            vsum2 = v_muladd_f64(
+                v_load_f64(x + i + vstep*2), v_load_f64(y + i + vstep*2), vsum2
+            );
+            vsum3 = v_muladd_f64(
+                v_load_f64(x + i + vstep*3), v_load_f64(y + i + vstep*3), vsum3
+            );
+            i += vstep*4;
+        }
+        vsum0 = v_add_f64(
+            v_add_f64(vsum0, vsum1), v_add_f64(vsum2, vsum3)
+        );
+        while(i < unrollx)
+        {
+            vsum0 = v_muladd_f64(
+                v_load_f64(x + i), v_load_f64(y + i), vsum0
+            );
+            i += vstep;
+        }
+        dot = v_sum_f64(vsum0);
 #else
 		for (; i < n1; i += 4)
 		{
